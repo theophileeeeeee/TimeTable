@@ -779,6 +779,17 @@ body.has-expanded .day-progress-bar-wrap{display:none}
 .pomo-cfg-in{display:flex;align-items:center;gap:8px;color:var(--t2);font-size:12.5px}
 .pomo-cfg-in input{width:68px;padding:8px 10px;border:1px solid var(--brd);border-radius:10px;background:var(--s0);color:var(--t0);font-size:14px;font-weight:600;text-align:center;outline:none}
 .pomo-cfg-in input:focus{border-color:var(--t0)}
+
+/* ═══════════ GLISSER-DÉPOSER ═══════════ */
+.sort-item{position:relative}
+.sort-item .atodo-item,.sort-item.todo-item,.sort-item.subtask-row,.sort-item > .subtask-row,.sort-item > .atodo-item{user-select:none;-webkit-user-select:none}
+.drag-grip{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;margin:0 -2px 0 -8px;color:var(--t2);font-size:15px;line-height:1;opacity:0;cursor:grab;touch-action:none;transition:opacity .12s;align-self:center}
+.sort-item:hover > .drag-grip,.sort-item:hover > * > .drag-grip,.todo-item:hover > .drag-grip,.atodo-item:hover > .drag-grip,.subtask-row:hover > .drag-grip{opacity:.75}
+.drag-grip:hover{color:var(--t0);opacity:1!important}
+@media (hover:none){.drag-grip{opacity:.55;width:22px;font-size:17px}}
+.drag-origin{opacity:.35;background:var(--s2);border-radius:12px;outline:2px dashed var(--t2);outline-offset:-2px}
+.drag-ghost{position:fixed!important;z-index:1500;pointer-events:none;margin:0!important;background:var(--s0);border:1px solid var(--brd);border-radius:12px;box-shadow:var(--sh-lg);opacity:.97;transform:rotate(.8deg) scale(1.01);transition:none!important}
+body.is-sorting,body.is-sorting *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
 </style>
 </head>
 <body>
@@ -1302,7 +1313,7 @@ function buildWfsGrid(){
   const todayDow=new Date().getDay();
   [1,2,3,4,5,6,0].forEach(dow=>{
     const meta=DAY_META[dow],isToday=dow===todayDow;
-    const items=workoutTemplate.filter(it=>it.day===dow).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+    const items=workoutTemplate.filter(it=>it.day===dow).sort(msByOrder);
     const col=document.createElement('div');col.className='wfs-col'+(isToday?' today-col':'');col.dataset.dow=dow;col.dataset.type=meta.colType;
     const hdr=document.createElement('div');hdr.className='wfs-col-header';
     hdr.innerHTML=`<div class="wfs-col-day">${meta.short}${isToday?' <span style="color:var(--t2);font-weight:400;font-size:10px">· auj.</span>':''}</div><div class="wfs-col-type">${meta.type}</div>`;
@@ -1356,7 +1367,7 @@ function rerenderWfsExos(){
   if(!document.getElementById('workoutFs').classList.contains('show'))return;
   [0,1,2,3,4,5,6].forEach(dow=>{
     const body=document.getElementById('wfs-body-'+dow);if(!body)return;
-    const items=workoutTemplate.filter(it=>it.day===dow).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+    const items=workoutTemplate.filter(it=>it.day===dow).sort(msByOrder);
     body.querySelectorAll('.wfs-exo').forEach((card,idx)=>{
       if(items[idx])card.querySelector('.wfs-exo-sets').textContent=getSets(items[idx],diff);
     });
@@ -1364,12 +1375,12 @@ function rerenderWfsExos(){
 }
 function renderWorkout(){
   const dow=getViewedDow(),meta=DAY_META[dow];
-  const items=workoutTemplate.filter(it=>it.day===dow).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  const items=workoutTemplate.filter(it=>it.day===dow).sort(msByOrder);
   document.getElementById('workoutDayBadge').textContent=meta.label;
   const list=document.getElementById('workoutList');
   if(items.length===0){list.innerHTML='<div class="empty-state">Repos — aucune séance.</div>';}
   else{
-    list.innerHTML=items.map(it=>{const done=!!(todayWorkoutLog[it.id]);return`<div class="todo-item ${done?'done':''}" data-id="${it.id}"><input type="checkbox" class="todo-check" ${done?'checked':''}><span class="todo-label">${it.text}</span><span class="todo-tag">${getSets(it,diff)}</span></div>`;}).join('');
+    list.innerHTML=items.map(it=>{const done=!!(todayWorkoutLog[it.id]);return`<div class="todo-item sort-item ${done?'done':''}" data-id="${it.id}"><input type="checkbox" class="todo-check" ${done?'checked':''}><span class="todo-label">${it.text}</span><span class="todo-tag">${getSets(it,diff)}</span></div>`;}).join('');
     list.querySelectorAll('.todo-item').forEach(el=>{const id=el.getAttribute('data-id'),cb=el.querySelector('.todo-check');el.addEventListener('click',e=>{if(e.target===cb)return;cb.checked=!cb.checked;cb.dispatchEvent(new Event('change'));});cb.addEventListener('change',()=>toggleWorkoutItem(id,cb.checked));});
   }
   const done=items.filter(it=>todayWorkoutLog[it.id]).length,total=items.length,pct=total?Math.round(done/total*100):0;
@@ -1509,7 +1520,7 @@ function renderRoutine(){
   document.getElementById('routineDayTypeBadge').textContent=currentDayCategory()==='weekend'?'Week-end':'Semaine';
   if(items.length===0){list.innerHTML='<div class="empty-state">Aucun item.</div>';}
   else{
-    list.innerHTML=items.map(it=>{const done=!!(todayRoutineLog[it.id]);return`<div class="todo-item ${done?'done':''}" data-id="${it.id}"><input type="checkbox" class="todo-check" ${done?'checked':''}><span class="todo-label">${it.text}</span><span class="todo-tag">${it.category==='fixed'?'fixe':it.category==='weekday'?'sem.':'w-e'}</span>${isAdmin?'<button class="todo-del routine-del">✕</button>':''}</div>`;}).join('');
+    list.innerHTML=items.map(it=>{const done=!!(todayRoutineLog[it.id]);return`<div class="todo-item sort-item ${done?'done':''}" data-id="${it.id}"><input type="checkbox" class="todo-check" ${done?'checked':''}><span class="todo-label">${it.text}</span><span class="todo-tag">${it.category==='fixed'?'fixe':it.category==='weekday'?'sem.':'w-e'}</span>${isAdmin?'<button class="todo-del routine-del">✕</button>':''}</div>`;}).join('');
     list.querySelectorAll('.todo-item').forEach(el=>{
       const id=el.getAttribute('data-id'),cb=el.querySelector('.todo-check'),del=el.querySelector('.routine-del');
       el.addEventListener('click',e=>{if(e.target===cb||e.target===del)return;cb.checked=!cb.checked;cb.dispatchEvent(new Event('change'));});
@@ -1533,7 +1544,7 @@ function toggleRoutineItem(id,val){
   renderRoutine();
 }
 function loadRoutineTemplate(){
-  routineUnsub=db.collection('routineTemplate').onSnapshot(async snapshot=>{if(snapshot.empty&&!snapshot.metadata.fromCache&&DEFAULT_ROUTINE.length){for(const item of DEFAULT_ROUTINE)await db.collection('routineTemplate').add({...item,createdAt:Date.now()});return;}routineTemplate=[];snapshot.forEach(doc=>routineTemplate.push({id:doc.id,...doc.data()}));renderRoutine();});
+  routineUnsub=db.collection('routineTemplate').onSnapshot(async snapshot=>{if(snapshot.empty&&!snapshot.metadata.fromCache&&DEFAULT_ROUTINE.length){for(const item of DEFAULT_ROUTINE)await db.collection('routineTemplate').add({...item,createdAt:Date.now()});return;}routineTemplate=[];snapshot.forEach(doc=>routineTemplate.push({id:doc.id,...doc.data()}));routineTemplate.sort(msByOrder);renderRoutine();});
   routineLogUnsub=db.collection('routineLog').doc(todayKey()).onSnapshot(doc=>{todayRoutineLog=(doc.exists&&doc.data().completed)?doc.data().completed:{};renderRoutine();});
 }
 document.getElementById('addRoutineBtn').addEventListener('click',()=>{if(!isAdmin)return;const inp=document.getElementById('addRoutineInput'),cat=document.getElementById('routineCatSelect').value,text=inp.value.trim();if(text){db.collection('routineTemplate').add({text,category:cat,createdAt:Date.now()});inp.value='';}});
@@ -1846,6 +1857,7 @@ async function renderChart(r){
       c.strokeStyle = th.dark ? 'rgba(255,255,255,.28)' : 'rgba(20,18,16,.28)';
       c.beginPath(); c.moveTo(a.left, y); c.lineTo(a.right, y); c.stroke();
       c.setLineDash([]);
+      if(style === 'bars' || (a.bottom - a.top) >= 170){
       c.font = '600 10px Inter, system-ui, sans-serif';
       const txt = 'moy. ' + Math.round(avg) + '%';
       const tw = c.measureText(txt).width + 12;
@@ -1855,6 +1867,7 @@ async function renderChart(r){
       c.fillStyle = th.dark ? '#141210' : '#ffffff';
       c.textBaseline = 'middle';
       c.fillText(txt, a.right - tw + 6, y - 9.5);
+      }
       c.restore();
     }
   };
@@ -1945,19 +1958,101 @@ async function renderChart(r){
       plugins:[trackPlugin]
     };
   } else {
-    const g = ctx.createLinearGradient(0, 0, 0, 180);
-    g.addColorStop(0, hexA(th.ok, th.dark ? 0.35 : 0.28));
-    g.addColorStop(1, hexA(th.ok, 0));
-    const last = values.length - 1;
+    const lastIdx = (()=>{ for(let i=values.length-1; i>=0; i--) if(values[i] !== null) return i; return -1; })();
+    const offOf = (chart, v)=>{
+      const a = chart.chartArea, sc = chart.scales.y;
+      return Math.min(1, Math.max(0, (sc.getPixelForValue(v) - a.top) / (a.bottom - a.top)));
+    };
+    const strokeGrad = chart=>{
+      const a = chart.chartArea;
+      if(!a || !chart.scales.y) return th.ok;
+      const g = chart.ctx.createLinearGradient(0, a.top, 0, a.bottom);
+      g.addColorStop(0, th.ok);
+      g.addColorStop(offOf(chart, 80), th.ok);
+      g.addColorStop(offOf(chart, 70), th.amber);
+      g.addColorStop(offOf(chart, 56), th.amber);
+      g.addColorStop(offOf(chart, 46), th.pop);
+      g.addColorStop(1, th.pop);
+      return g;
+    };
+    const areaGrad = chart=>{
+      const a = chart.chartArea;
+      if(!a || !chart.scales.y) return 'transparent';
+      const g = chart.ctx.createLinearGradient(0, a.top, 0, a.bottom);
+      g.addColorStop(0, hexA(th.ok, th.dark ? 0.34 : 0.28));
+      g.addColorStop(offOf(chart, 80), hexA(th.ok, th.dark ? 0.2 : 0.15));
+      g.addColorStop(offOf(chart, 62), hexA(th.amber, th.dark ? 0.16 : 0.11));
+      g.addColorStop(offOf(chart, 38), hexA(th.pop, th.dark ? 0.1 : 0.07));
+      g.addColorStop(1, hexA(th.pop, 0));
+      return g;
+    };
+    const lineExtras = {
+      id:'lineExtras',
+      beforeDatasetsDraw(chart){
+        const { ctx:c, chartArea:a, scales:{ y } } = chart;
+        const meta = chart.getDatasetMeta(0);
+        c.save();
+        const y100 = y.getPixelForValue(100), y80 = y.getPixelForValue(80);
+        c.fillStyle = hexA(th.ok, th.dark ? 0.08 : 0.07);
+        roundRect(c, a.left, y100, a.right - a.left, y80 - y100, 6);
+        c.fill();
+        c.font = '600 9.5px Inter, system-ui, sans-serif';
+        c.fillStyle = hexA(th.ok, 0.85);
+        c.textBaseline = 'top';
+        if(a.bottom - a.top >= 170) c.fillText('OBJECTIF 80%', a.left + 8, y100 + 5);
+        const active = chart.tooltip && chart.tooltip._active && chart.tooltip._active[0];
+        if(active && meta.data[active.index] && values[active.index] !== null){
+          const el = meta.data[active.index];
+          c.setLineDash([3, 4]);
+          c.lineWidth = 1;
+          c.strokeStyle = th.dark ? 'rgba(255,255,255,.3)' : 'rgba(20,18,16,.28)';
+          c.beginPath(); c.moveTo(el.x, el.y); c.lineTo(el.x, a.bottom); c.stroke();
+          c.setLineDash([]);
+        }
+        if(lastIdx >= 0 && meta.data[lastIdx]){
+          const el = meta.data[lastIdx];
+          c.fillStyle = hexA(barColor(values[lastIdx]), 0.18);
+          c.beginPath(); c.arc(el.x, el.y, 12, 0, Math.PI * 2); c.fill();
+        }
+        c.restore();
+      },
+      afterDatasetsDraw(chart){
+        const { ctx:c, chartArea:a } = chart;
+        const meta = chart.getDatasetMeta(0);
+        const active = chart.tooltip && chart.tooltip._active && chart.tooltip._active[0];
+        c.save();
+        c.textAlign = 'center';
+        meta.data.forEach((el, i)=>{
+          const v = values[i];
+          if(v === null) return;
+          const strong = i === lastIdx || (active && active.index === i);
+          if(!strong && (a.bottom - a.top) < 170) return;
+          c.font = (strong ? '700 11.5px' : '600 10px') + ' Inter, system-ui, sans-serif';
+          c.fillStyle = strong ? th.t0 : th.t2;
+          let ty = el.y - 12;
+          c.textBaseline = 'alphabetic';
+          if(ty < a.top + 8){ ty = el.y + 19; }
+          c.fillText(String(v), el.x, ty);
+        });
+        c.restore();
+      }
+    };
+    common.scales.x.offset = true;
+    common.layout.padding = { top:14, right:10, left:2 };
     cfg = {
       type:'line',
       data:{ labels, datasets:[{
-        data:values, borderColor:th.ok, backgroundColor:g, fill:true, tension:0.4, spanGaps:true, borderWidth:2.5,
-        pointRadius:values.map((v,i)=>i === last ? 4.5 : 0), pointHoverRadius:6,
-        pointBackgroundColor:th.s0, pointBorderColor:th.ok, pointBorderWidth:2.5
+        data:values, spanGaps:true, fill:true, cubicInterpolationMode:'monotone', borderWidth:3.2,
+        borderColor:c=>strokeGrad(c.chart), backgroundColor:c=>areaGrad(c.chart),
+        borderCapStyle:'round', borderJoinStyle:'round',
+        pointRadius:c=>values[c.dataIndex] === null ? 0 : (c.dataIndex === lastIdx ? 6.5 : 4.5),
+        pointHoverRadius:8, pointBorderWidth:2.6, pointHoverBorderWidth:3,
+        pointBorderColor:c=>values[c.dataIndex] === null ? 'transparent' : barColor(values[c.dataIndex]),
+        pointBackgroundColor:c=>c.dataIndex === lastIdx && values[c.dataIndex] !== null ? barColor(values[c.dataIndex]) : th.s0,
+        pointHoverBackgroundColor:c=>values[c.dataIndex] === null ? 'transparent' : barColor(values[c.dataIndex])
       }] },
       options:common,
-      plugins:[trackPlugin]
+      plugins:[trackPlugin, lineExtras]
     };
   }
 
@@ -2492,9 +2587,10 @@ function goalSetDeep(n,v){
 }
 
 function buildGoalNodes(type,list,depth,basePath){
-  const frag=gEl('div');
+  const frag=gEl('div','sort-zone');
   const save=arr=>db.collection('goalTypes').doc(type.id).update({subtasks:arr});
   const root=()=>type.subtasks||[];
+  frag.__onSort=els=>{const arr=els.map(el=>list[+el.dataset.idx]);if(!basePath.length)save(arr);else save(goalUpdateAt(root(),basePath,x=>({...x,subtasks:arr})));};
   list.forEach((n,i)=>{
     const path=[...basePath,i];
     const key=type.id+':'+path.join('.');
@@ -2504,7 +2600,8 @@ function buildGoalNodes(type,list,depth,basePath){
     const open=goalObjExpanded.has(key);
     const canAdd=depth<GOAL_MAX_DEPTH;
     const top=depth===1;
-    const w=gEl('div');
+    const w=gEl('div','sort-item');
+    w.dataset.idx=i;
     w.style.cssText='margin-bottom:4px';
     const r=gEl('div',(top?'atodo-item':'subtask-row')+(n.done?' done':''));
     r.innerHTML='<input type="checkbox" class="'+(top?'atodo-check':'subtask-check')+'"'+(n.done?' checked':'')+'>'
@@ -2564,7 +2661,8 @@ function buildGoalType(type){
   const key='T:'+type.id;
   const open=goalObjExpanded.has(key);
   const ref=()=>db.collection('goalTypes').doc(type.id);
-  const wrap=gEl('div');
+  const wrap=gEl('div','sort-item');
+  wrap.dataset.id=type.id;
   wrap.style.cssText='margin-bottom:6px;padding:0 4px';
   const row=gEl('div','atodo-item');
   row.innerHTML='<span class="atodo-label" style="font-weight:600;cursor:pointer"></span>'
@@ -2639,6 +2737,8 @@ function renderAllGoals(){
   if(!box)return;
   const legacy=[...goalsCache.map(g=>({_col:'goals',...g})),...goalsWeekCache,...goalsMonthCache,...goalsYearCache];
   box.innerHTML='';
+  box.classList.add('sort-zone');
+  box.__onSort=els=>msSaveOrder(els.map(el=>['goalTypes',el.dataset.id]));
   goalTypesCache.forEach(t=>box.appendChild(buildGoalType(t)));
   if(legacy.length)box.appendChild(buildLegacyGoals(legacy));
   if(!goalTypesCache.length&&!legacy.length)box.innerHTML='<div class="empty-state">Rien pour le moment.</div>';
@@ -2659,7 +2759,7 @@ function setupFirebaseListeners(){
     let t=[];
     snapshot.forEach(doc=>t.push({id:doc.id,...doc.data()}));
     const prioOrder = { important: 1, moyen: 2, peu: 3 };
-    t.sort((a,b)=>(prioOrder[a.priority]||2)-(prioOrder[b.priority]||2));
+    t.sort((a,b)=>{const ao=typeof a.order==='number',bo=typeof b.order==='number';if(ao&&bo)return a.order-b.order;if(ao!==bo)return ao?-1:1;return (prioOrder[a.priority]||2)-(prioOrder[b.priority]||2);});
     todosCache=t;
     renderTodosWithSubtasks(t,'todayList','todos');
     updateDashboardUrgentCount();
@@ -2735,6 +2835,8 @@ function renderTodosWithSubtasks(itemsList, containerId, collectionName) {
   
   const collapsed = container._collapsed;
   container.innerHTML = '';
+  container.classList.add('sort-zone');
+  container.__onSort = els => msSaveOrder(els.map(el => [ (itemsList.find(i => i.id === el.dataset.id) || {})._col || collectionName, el.dataset.id ]));
 
   itemsList.forEach(t => {
     let lbl = '', cls = 'prio-med';
@@ -2756,6 +2858,8 @@ function renderTodosWithSubtasks(itemsList, containerId, collectionName) {
     const actualCol = t._col || collectionName;
 
     const wrapper = document.createElement('div');
+    wrapper.className = 'sort-item';
+    wrapper.dataset.id = t.id;
     wrapper.style.cssText = 'margin-bottom:6px;padding:0 4px';
 
     const row = document.createElement('div');
@@ -2796,11 +2900,13 @@ function renderTodosWithSubtasks(itemsList, containerId, collectionName) {
     const stWrap = document.createElement('div');
     stWrap.className = `subtask-wrap${isCollapsed ? ' collapsed' : ''}`;
     const stList = document.createElement('div');
-    stList.className = 'subtask-list';
+    stList.className = 'subtask-list sort-zone';
+    stList.__onSort = els => { const updated = els.map(el => subtasks[+el.dataset.idx]); db.collection(actualCol).doc(t.id).update({ subtasks: updated }); };
 
     subtasks.forEach((st, si) => {
       const stRow = document.createElement('div');
-      stRow.className = `subtask-row ${st.done ? 'done' : ''}`;
+      stRow.className = `subtask-row sort-item ${st.done ? 'done' : ''}`;
+      stRow.dataset.idx = si;
       stRow.innerHTML = `<input type="checkbox" class="subtask-check" ${st.done ? 'checked' : ''}><span class="subtask-label">${st.text}</span><button class="subtask-del">✕</button>`;
       
       stRow.querySelector('.subtask-check').addEventListener('change', function() {
@@ -3184,6 +3290,161 @@ function subBar(pct){
 }
 
 msApplySettings();
+
+
+function msByOrder(a,b){
+  const ao=typeof a.order==='number',bo=typeof b.order==='number';
+  if(ao&&bo)return a.order-b.order;
+  if(ao!==bo)return ao?-1:1;
+  return (a.createdAt||0)-(b.createdAt||0);
+}
+
+function msSaveOrder(pairs){
+  try{
+    const batch=db.batch();
+    pairs.forEach((p,i)=>batch.update(db.collection(p[0]).doc(p[1]),{order:i}));
+    batch.commit();
+  }catch(e){}
+}
+
+(function msSortInit(){
+  const ROOT_IDS=['todayList','routineList','workoutList','goalsList'];
+  const INTERACTIVE='input,button,select,textarea,a,.subtask-add-row';
+  const ROW='.todo-item,.subtask-row,.atodo-item';
+  let st=null,swallowUntil=0;
+
+  const roots=()=>ROOT_IDS.map(id=>document.getElementById(id)).filter(Boolean);
+
+  const routine=document.getElementById('routineList');
+  if(routine){routine.classList.add('sort-zone');routine.__onSort=els=>msSaveOrder(els.map(el=>['routineTemplate',el.dataset.id]));}
+  const workout=document.getElementById('workoutList');
+  if(workout){workout.classList.add('sort-zone');workout.__onSort=els=>msSaveOrder(els.map(el=>['workoutPlan',el.dataset.id]));}
+
+  function refreshGrips(){
+    roots().forEach(root=>{
+      root.querySelectorAll('.sort-item').forEach(item=>{
+        const row=item.matches(ROW)?item:item.querySelector(':scope > '+ROW.split(',').join(', :scope > '));
+        if(!row||row.querySelector(':scope > .drag-grip'))return;
+        const g=document.createElement('span');
+        g.className='drag-grip';g.setAttribute('aria-hidden','true');g.textContent='⠿';
+        row.insertBefore(g,row.firstChild);
+      });
+    });
+  }
+  let rt=null;
+  const schedule=()=>{cancelAnimationFrame(rt);rt=requestAnimationFrame(refreshGrips);};
+  if(window.MutationObserver){
+    const mo=new MutationObserver(schedule);
+    roots().forEach(r=>mo.observe(r,{childList:true,subtree:true}));
+  }
+  refreshGrips();
+
+  function scrollParent(el){
+    let n=el.parentElement;
+    while(n&&n!==document.body){
+      const o=getComputedStyle(n).overflowY;
+      if((o==='auto'||o==='scroll')&&n.scrollHeight>n.clientHeight)return n;
+      n=n.parentElement;
+    }
+    return null;
+  }
+
+  function onDown(e){
+    if(e.pointerType==='mouse'&&e.button!==0)return;
+    const grip=e.target.closest('.drag-grip');
+    if(!grip&&e.pointerType!=='mouse')return;
+    const item=e.target.closest('.sort-item');
+    if(!item)return;
+    const zone=item.parentElement;
+    if(!zone||!zone.classList.contains('sort-zone')||typeof zone.__onSort!=='function')return;
+    if(!grip){
+      const ig=e.target.closest(INTERACTIVE);
+      if(ig&&item.contains(ig))return;
+      const sw=e.target.closest('.subtask-wrap');
+      if(sw&&item.contains(sw)&&!sw.contains(item))return;
+    }
+    st={item,zone,x0:e.clientX,y0:e.clientY,pid:e.pointerId,started:false,y:e.clientY,orig:Array.from(zone.children).filter(c=>c.classList.contains('sort-item'))};
+    document.addEventListener('pointermove',onMove,{passive:false});
+    document.addEventListener('pointerup',onUp);
+    document.addEventListener('pointercancel',onUp);
+  }
+
+  function start(){
+    st.started=true;
+    const r=st.item.getBoundingClientRect();
+    st.offX=st.x0-r.left;st.offY=st.y0-r.top;
+    const g=st.item.cloneNode(true);
+    g.removeAttribute('id');
+    g.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
+    g.querySelectorAll('.subtask-wrap').forEach(n=>{n.style.display='none';});
+    g.classList.add('drag-ghost');
+    g.style.width=r.width+'px';g.style.left=r.left+'px';g.style.top=r.top+'px';
+    document.body.appendChild(g);
+    st.ghost=g;
+    st.item.classList.add('drag-origin');
+    document.body.classList.add('is-sorting');
+    st.sp=scrollParent(st.zone);
+    const loop=()=>{
+      if(!st)return;
+      if(st.sp){
+        const b=st.sp.getBoundingClientRect();
+        if(st.y<b.top+40)st.sp.scrollTop-=Math.min(16,(b.top+40-st.y)/2+2);
+        else if(st.y>b.bottom-40)st.sp.scrollTop+=Math.min(16,(st.y-(b.bottom-40))/2+2);
+      }
+      st.raf=requestAnimationFrame(loop);
+    };
+    st.raf=requestAnimationFrame(loop);
+  }
+
+  function reorder(y){
+    const sibs=Array.from(st.zone.children).filter(c=>c.classList.contains('sort-item')&&c!==st.item);
+    if(!sibs.length)return;
+    let before=null;
+    for(const s of sibs){
+      const r=s.getBoundingClientRect();
+      if(y<r.top+r.height/2){before=s;break;}
+    }
+    if(before){
+      if(st.item.nextElementSibling!==before)st.zone.insertBefore(st.item,before);
+    }else{
+      const last=sibs[sibs.length-1];
+      if(last.nextElementSibling!==st.item)last.insertAdjacentElement('afterend',st.item);
+    }
+  }
+
+  function onMove(e){
+    if(!st||e.pointerId!==st.pid)return;
+    if(!st.started){
+      if(Math.hypot(e.clientX-st.x0,e.clientY-st.y0)<5)return;
+      start();
+    }
+    if(e.cancelable)e.preventDefault();
+    st.y=e.clientY;
+    st.ghost.style.left=(e.clientX-st.offX)+'px';
+    st.ghost.style.top=(e.clientY-st.offY)+'px';
+    reorder(e.clientY);
+  }
+
+  function onUp(e){
+    if(!st||e.pointerId!==st.pid)return;
+    document.removeEventListener('pointermove',onMove);
+    document.removeEventListener('pointerup',onUp);
+    document.removeEventListener('pointercancel',onUp);
+    const s=st;st=null;
+    if(!s.started)return;
+    cancelAnimationFrame(s.raf);
+    s.ghost.remove();
+    s.item.classList.remove('drag-origin');
+    document.body.classList.remove('is-sorting');
+    swallowUntil=Date.now()+350;
+    const els=Array.from(s.zone.children).filter(c=>c.classList.contains('sort-item'));
+    const same=els.length===s.orig.length&&els.every((el,i)=>el===s.orig[i]);
+    if(!same&&e.type!=='pointercancel')s.zone.__onSort(els);
+  }
+
+  roots().forEach(r=>r.addEventListener('pointerdown',onDown));
+  document.addEventListener('click',e=>{if(Date.now()<swallowUntil){e.stopPropagation();e.preventDefault();}},true);
+})();
 
 function collapseAll(){
   const open = document.querySelector('.card.expanded');
