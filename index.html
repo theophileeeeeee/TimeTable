@@ -353,6 +353,15 @@ button,input,select,textarea{font-family:inherit}
 .wrap-teaser.collapsed .wrap-teaser-card{display:none}
 .wrap-teaser.collapsed .wrap-pill{display:flex}
 
+/* ── LE WRAPPED : RÉPARTITION DES OBJECTIFS ──── */
+.wr-goal-list{display:flex;flex-direction:column;gap:10px;margin:4px 0 2px}
+.wr-goal-row{display:flex;flex-direction:column;gap:5px}
+.wr-goal-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.wr-goal-name{font-size:13px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wr-goal-stat{font-size:11.5px;font-weight:700;color:rgba(255,255,255,.7);font-variant-numeric:tabular-nums;white-space:nowrap}
+.wr-goal-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+.wr-goal-bar i{display:block;height:100%;border-radius:99px;background:#4fbf8b;transition:width .6s ease}
+
 /* ── LE WRAPPED FINAL : STORIES MULTI-PAGES PLEIN ÉCRAN ──── */
 .wrapped-stage{
   display:none;position:fixed;inset:0;z-index:2000;
@@ -2396,6 +2405,10 @@ document.getElementById('addGoalInput').addEventListener('keydown',e=>{if(e.key=
       goalsTotal += st.total;
     });
     const goalsPct = goalsTotal ? Math.round(goalsDone / goalsTotal * 100) : 0;
+    const goalCats = (goalTypesCache || []).map(g => {
+      const st = goalStats(g.subtasks || []);
+      return { name: g.name || '', done: st.done, total: st.total, pct: st.pct };
+    }).filter(c => c.total > 0).sort((a,b) => b.pct - a.pct || b.total - a.total);
 
     let persona = { emoji: '🧭', title: 'L\'Explorateur Régulier', desc: 'Tu construis tes fondations jour après jour avec une approche équilibrée.', rarity: 'RARE · TOP 15%' };
     if(bestStreak >= 21 && avgRoutine >= 80){
@@ -2418,9 +2431,13 @@ document.getElementById('addGoalInput').addEventListener('keydown',e=>{if(e.key=
       workoutsCount: activeWorkouts.length,
       totalExosDone, favDowName: DAYS_FULL[favDow],
       doneTodos, totalTodos: todoEntries.length,
-      goalsDone, goalsTotal, goalsPct,
+      goalsDone, goalsTotal, goalsPct, goalCats,
       persona
     };
+  }
+
+  function esc(v){
+    return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
   function MONTHS_FULL_NAME(i){
@@ -2428,7 +2445,7 @@ document.getElementById('addGoalInput').addEventListener('keydown',e=>{if(e.key=
   }
 
   function buildSlidesHTML(s){
-    const hello = s.userName ? `${s.userName}, voici` : 'Voici';
+    const hello = s.userName ? `${esc(s.userName)}, voici` : 'Voici';
     const maxMonthVal = Math.max(10, ...s.monthAvgs);
 
     const monthBarsHTML = s.monthAvgs.map((val, idx) => {
@@ -2444,10 +2461,18 @@ document.getElementById('addGoalInput').addEventListener('keydown',e=>{if(e.key=
       ? s.topHabits.map(([name, count], i) => `
         <div class="wr-rank-item ${i === 0 ? 'first' : ''}">
           <div class="wr-rank-num">#${i+1}</div>
-          <div class="wr-rank-name">${name}</div>
+          <div class="wr-rank-name">${esc(name)}</div>
           <div class="wr-rank-stat">${count}×</div>
         </div>`).join('')
       : `<div class="wr-box"><div class="wr-box-lbl">Commence à cocher ta routine pour voir ton classement ici l'an prochain.</div></div>`;
+
+    const goalCatsHTML = s.goalCats.length
+      ? `<div class="wr-goal-list">${s.goalCats.slice(0, 5).map(c => `
+          <div class="wr-goal-row">
+            <div class="wr-goal-head"><span class="wr-goal-name">${esc(c.name)}</span><span class="wr-goal-stat">${c.done}/${c.total} · ${c.pct}%</span></div>
+            <div class="wr-goal-bar"><i style="width:${c.pct}%"></i></div>
+          </div>`).join('')}</div>`
+      : `<div class="wr-box"><div class="wr-box-lbl">Aucun objectif enregistré pour l'instant : ajoutes-en dans la carte Objectifs.</div></div>`;
 
     return [
       `<div class="wr-slide">
@@ -2463,15 +2488,15 @@ document.getElementById('addGoalInput').addEventListener('keydown',e=>{if(e.key=
       `<div class="wr-slide">
         <span class="wr-kicker">01 · L'EMPREINTE</span>
         <div class="wr-h2">Tu as répondu présent.</div>
-        <div class="wr-hero-num">${s.activeDaysCount}</div>
+        <div class="wr-hero-num" data-count="${s.activeDaysCount}">${s.activeDaysCount}</div>
         <p class="wr-lead">jours actifs enregistrés dans ton suivi cette année.</p>
         <div class="wr-grid-2">
           <div class="wr-box">
-            <div class="wr-box-val">${s.totalHabitsChecked}</div>
+            <div class="wr-box-val" data-count="${s.totalHabitsChecked}">${s.totalHabitsChecked}</div>
             <div class="wr-box-lbl">Habitudes validées</div>
           </div>
           <div class="wr-box">
-            <div class="wr-box-val">${s.perfectDays}</div>
+            <div class="wr-box-val" data-count="${s.perfectDays}">${s.perfectDays}</div>
             <div class="wr-box-lbl">Journées à 100%</div>
           </div>
         </div>
@@ -2479,7 +2504,7 @@ document.getElementById('addGoalInput').addEventListener('keydown',e=>{if(e.key=
 
       `<div class="wr-slide">
         <span class="wr-kicker">02 · LE RYTHME</span>
-        <div class="wr-h2">${MONTHS_FULL_NAME(s.bestMonthIdx)} a été ton sommet.</div>
+        <div class="wr-h2">${s.monthAvgs[s.bestMonthIdx] > 0 ? MONTHS_FULL_NAME(s.bestMonthIdx) + ' a été ton sommet.' : 'Ton rythme se dessine.'}</div>
         <div class="wr-month-chart">
           <div style="display:flex;justify-content:space-between;align-items:center">
             <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,.7)">MOYENNE MENSUELLE</span>
@@ -2509,16 +2534,16 @@ document.getElementById('addGoalInput').addEventListener('keydown',e=>{if(e.key=
       `<div class="wr-slide">
         <span class="wr-kicker">04 · L'EFFORT PHYSIQUE</span>
         <div class="wr-h2">La sueur ne ment jamais.</div>
-        <div class="wr-hero-num">${s.workoutsCount}</div>
+        <div class="wr-hero-num" data-count="${s.workoutsCount}">${s.workoutsCount}</div>
         <p class="wr-lead">séances complétées cette année, avec une affinité particulière pour le <strong>${s.favDowName}</strong>.</p>
         <div class="wr-grid-2">
           <div class="wr-box">
-            <div class="wr-box-val">${s.totalExosDone}</div>
+            <div class="wr-box-val" data-count="${s.totalExosDone}">${s.totalExosDone}</div>
             <div class="wr-box-lbl">Exercices bouclés</div>
           </div>
           <div class="wr-box">
             <div class="wr-box-val">${diff}%</div>
-            <div class="wr-box-lbl">Niveau d'intensité</div>
+            <div class="wr-box-lbl">Intensité actuelle</div>
           </div>
         </div>
       </div>`,
@@ -2528,7 +2553,7 @@ document.getElementById('addGoalInput').addEventListener('keydown',e=>{if(e.key=
         <div class="wr-h2">Des idées transformées en résultats.</div>
         <div class="wr-grid-2">
           <div class="wr-box">
-            <div class="wr-box-val">${s.doneTodos}</div>
+            <div class="wr-box-val" data-count="${s.doneTodos}">${s.doneTodos}</div>
             <div class="wr-box-lbl">Tâches accomplies</div>
             <div class="wr-box-sub">sur ${s.totalTodos} planifiées</div>
           </div>
@@ -2538,6 +2563,7 @@ document.getElementById('addGoalInput').addEventListener('keydown',e=>{if(e.key=
             <div class="wr-box-sub">${s.goalsDone}/${s.goalsTotal} jalons</div>
           </div>
         </div>
+        ${goalCatsHTML}
         <p class="wr-lead">Chaque petite victoire quotidienne a rapproché tes grands projets de la ligne d'arrivée.</p>
       </div>`,
 
@@ -2557,7 +2583,7 @@ document.getElementById('addGoalInput').addEventListener('keydown',e=>{if(e.key=
         <div class="wr-receipt">
           <div class="wr-receipt-head">
             <div class="wr-receipt-title">TIMETABLE WRAPPED ${s.year}</div>
-            <div class="wr-receipt-sub">${s.userName ? s.userName.toUpperCase() + ' · ' : ''}ÉDITION LIMITÉE</div>
+            <div class="wr-receipt-sub">${s.userName ? esc(s.userName.toUpperCase()) + ' · ' : ''}ÉDITION LIMITÉE</div>
           </div>
           <div class="wr-receipt-row"><span>JOURS ACTIFS</span><strong>${s.activeDaysCount} JOURS</strong></div>
           <div class="wr-receipt-row"><span>MOYENNE ROUTINE</span><strong>${s.avgRoutine}%</strong></div>
@@ -2606,9 +2632,26 @@ document.getElementById('addGoalInput').addEventListener('keydown',e=>{if(e.key=
       if(fill) fill.style.width = i < curIdx ? '100%' : '0%';
     });
 
+    runCounters(slidesContainer.querySelectorAll('.wr-slide')[curIdx]);
     pageInd.textContent = `${curIdx + 1} / ${slidesData.length}`;
     prevBtn.disabled = curIdx === 0;
     nextBtn.textContent = curIdx === slidesData.length - 1 ? 'Terminer ✓' : 'Suivant →';
+  }
+
+  function runCounters(slideEl){
+    if(!slideEl) return;
+    slideEl.querySelectorAll('[data-count]').forEach(el => {
+      const target = parseInt(el.dataset.count, 10) || 0;
+      if(target <= 1){ el.textContent = target; return; }
+      const t0 = performance.now(), dur = 900;
+      const tick = (t) => {
+        const k = Math.min(1, (t - t0) / dur);
+        el.textContent = Math.round(target * (1 - Math.pow(1 - k, 3)));
+        if(k < 1 && stage.classList.contains('show')) requestAnimationFrame(tick);
+        else el.textContent = target;
+      };
+      requestAnimationFrame(tick);
+    });
   }
 
   function startTicker(){
@@ -2620,7 +2663,12 @@ document.getElementById('addGoalInput').addEventListener('keydown',e=>{if(e.key=
       const fill = document.getElementById(`wrFill_${curIdx}`);
       if(fill) fill.style.width = Math.min(100, progressPct) + '%';
       if(progressPct >= 100){
-        goToSlide(curIdx + 1);
+        if(curIdx >= slidesData.length - 1){
+          clearInterval(timerId);
+          timerId = null;
+        } else {
+          goToSlide(curIdx + 1);
+        }
       }
     }, 50);
   }
@@ -2630,11 +2678,21 @@ document.getElementById('addGoalInput').addEventListener('keydown',e=>{if(e.key=
     teaser.classList.add('collapsed');
 
     const launchBtn = document.getElementById('wrapLaunchBtn');
+    if(launchBtn.dataset.busy === '1') return;
+    launchBtn.dataset.busy = '1';
     const prevTxt = launchBtn.innerHTML;
     launchBtn.innerHTML = '<span>Préparation des slides…</span>';
 
-    const stats = await computeYearStats();
+    let stats;
+    try{
+      stats = await computeYearStats();
+    }catch(err){
+      launchBtn.innerHTML = '<span>Erreur de chargement, réessaie</span>';
+      setTimeout(() => { launchBtn.innerHTML = prevTxt; delete launchBtn.dataset.busy; }, 2200);
+      return;
+    }
     launchBtn.innerHTML = prevTxt;
+    delete launchBtn.dataset.busy;
 
     slidesData = buildSlidesHTML(stats);
     slidesContainer.innerHTML = slidesData.join('');
@@ -2644,9 +2702,10 @@ document.getElementById('addGoalInput').addEventListener('keydown',e=>{if(e.key=
     if(copyBtn){
       copyBtn.addEventListener('click', () => {
         const txt = `🏆 MON TIMETABLE WRAPPED ${stats.year}\n• ${stats.activeDaysCount} jours actifs (${stats.avgRoutine}% de moyenne)\n• Record de série : ${stats.bestStreak} jours\n• ${stats.totalHabitsChecked} habitudes validées\n• ${stats.workoutsCount} séances de sport\n• ${stats.doneTodos} tâches accomplies\n• Archétype : ${stats.persona.title}`;
-        navigator.clipboard?.writeText(txt).then(() => {
-          copyBtn.textContent = '✓ Bilan copié dans le presse-papiers !';
-        });
+        const ok = () => { copyBtn.textContent = '✓ Bilan copié dans le presse-papiers !'; };
+        const ko = () => { copyBtn.textContent = 'Copie impossible sur cet appareil'; };
+        if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, ko);
+        else ko();
       });
     }
 
@@ -2729,7 +2788,7 @@ let MS_SET=(function(){
   return JSON.parse(JSON.stringify(MS_DEFAULTS));
 })();
 function msSave(){try{localStorage.setItem(MS_KEY,JSON.stringify(MS_SET));}catch(e){}}
-function subBar(p){return '<div class="sub-bar'+(p===100?' full':'')+'"><i style="width:'+p+'%"></i></div>';}
+function subBar(p){const b=document.createElement('div');b.className='sub-bar'+(p===100?' full':'');const i=document.createElement('i');i.style.width=p+'%';b.appendChild(i);return b;}
 function goalStats(subs){
   let d=0,t=0;
   (subs||[]).forEach(s=>{
